@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .core import VideoNotesError, Workspace, process_item
+from .core import VideoNotesError, Workspace, download_video, extraction_url, process_item, validate_url
 
 
 def parser() -> argparse.ArgumentParser:
@@ -19,6 +19,12 @@ def parser() -> argparse.ArgumentParser:
     process = commands.add_parser("process", help="process queued videos")
     process.add_argument("--model", type=Path, help="whisper.cpp model; omit for metadata-only notes")
     process.add_argument("--id", help="process one queue item")
+    download = commands.add_parser("download", help="download queued videos without processing")
+    download.add_argument(
+        "--id",
+        action="append",
+        help="download one queue item; repeat to select multiple items",
+    )
     return root
 
 
@@ -53,6 +59,37 @@ def main(argv: list[str] | None = None) -> int:
                     failed += 1
             if candidates:
                 print(f"Processed {succeeded}; failed {failed}")
+            if failed:
+                return 2
+        elif args.command == "download":
+            candidates = workspace.load()
+            if args.id:
+                selected = set(args.id)
+                candidates = [x for x in candidates if x.id in selected]
+            if not candidates:
+                print("No matching queue items")
+            succeeded = 0
+            reused = 0
+            failed = 0
+            downloaded_by_url: dict[str, tuple[str, Path]] = {}
+            for item in candidates:
+                try:
+                    key = extraction_url(validate_url(item.url))
+                    existing = downloaded_by_url.get(key)
+                    if existing:
+                        source_id, path = existing
+                        print(f"Reused [{item.id}] from [{source_id}]: {path}")
+                        reused += 1
+                        continue
+                    path = download_video(item, workspace.videos)
+                    downloaded_by_url[key] = (item.id, path)
+                    print(f"Downloaded [{item.id}]: {path}")
+                    succeeded += 1
+                except Exception as exc:
+                    print(f"error [{item.id}]: {exc}", file=sys.stderr)
+                    failed += 1
+            if candidates:
+                print(f"Downloaded {succeeded}; reused {reused}; failed {failed}")
             if failed:
                 return 2
         return 0

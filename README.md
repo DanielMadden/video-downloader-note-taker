@@ -58,6 +58,20 @@ video-notes --workspace ./my-video-notes process \
   --model /absolute/path/to/ggml-large-v3-turbo.bin
 ```
 
+Download queued videos without rerunning transcription or note generation:
+
+```bash
+video-notes --workspace ./my-video-notes download
+video-notes --workspace ./my-video-notes download --id QUEUE_ITEM_ID
+video-notes --workspace ./my-video-notes download --id FIRST_ID --id SECOND_ID
+```
+
+Downloads go to ignored `.video-notes/videos/`. The downloader prefers H.264
+video and AAC audio in an MP4 container, caps resolution at 1080p, continues
+past individual failures, and reuses a single file when multiple queue entries
+point to the same source URL. This is intended for authorized personal offline
+viewing; it does not use browser cookies or bypass DRM or access controls.
+
 Generated Markdown goes in `notes/`. Working media, transcripts, metadata, and
 queue state stay under `.video-notes/`, which should remain local.
 

@@ -48,6 +48,43 @@ class CliBatchTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertIn("Processed 1; failed 0", stdout.getvalue())
 
+    def test_download_deduplicates_shared_urls(self):
+        items = [
+            QueueItem("first", "https://vimeo.com/123", "processed", "now", "First"),
+            QueueItem("second", "https://vimeo.com/123", "processed", "now", "Second"),
+        ]
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "video_notes.cli.Workspace.load", return_value=items
+        ), patch(
+            "video_notes.cli.download_video", return_value=Path(".video-notes/videos/first.mp4")
+        ) as download, redirect_stdout(stdout):
+            result = main(["--workspace", directory, "download"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(download.call_count, 1)
+        self.assertIn("Reused [second] from [first]", stdout.getvalue())
+        self.assertIn("Downloaded 1; reused 1; failed 0", stdout.getvalue())
+
+    def test_download_accepts_repeated_ids(self):
+        items = [
+            QueueItem("first", "https://vimeo.com/123", "processed", "now", "First"),
+            QueueItem("second", "https://vimeo.com/456", "processed", "now", "Second"),
+            QueueItem("third", "https://vimeo.com/789", "processed", "now", "Third"),
+        ]
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "video_notes.cli.Workspace.load", return_value=items
+        ), patch(
+            "video_notes.cli.download_video", return_value=Path(".video-notes/videos/video.mp4")
+        ) as download, redirect_stdout(io.StringIO()):
+            result = main([
+                "--workspace", directory, "download",
+                "--id", "first", "--id", "third",
+            ])
+
+        self.assertEqual(result, 0)
+        self.assertEqual([call.args[0].id for call in download.call_args_list], ["first", "third"])
+
 
 if __name__ == "__main__":
     unittest.main()

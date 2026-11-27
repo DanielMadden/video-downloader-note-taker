@@ -98,11 +98,13 @@ class Workspace:
         self.state = self.root / ".video-notes"
         self.queue_path = self.state / "queue.json"
         self.work = self.state / "work"
+        self.videos = self.state / "videos"
         self.notes = self.root / "notes"
 
     def init(self) -> None:
         self.state.mkdir(parents=True, exist_ok=True)
         self.work.mkdir(parents=True, exist_ok=True)
+        self.videos.mkdir(parents=True, exist_ok=True)
         self.notes.mkdir(parents=True, exist_ok=True)
         if not self.queue_path.exists():
             self._write([])
@@ -166,6 +168,45 @@ def download_audio(url: str, directory: Path) -> Path:
     if not matches:
         raise VideoNotesError("yt-dlp completed without producing audio")
     return matches[0]
+
+
+def download_video(item: QueueItem, directory: Path) -> Path:
+    """Download one source as an iPad-friendly MP4 when providers offer it."""
+    url = extraction_url(validate_url(item.url))
+    directory = directory.resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    safe_id = slugify(item.id, "video")
+    stem = f"{slugify(item.title or safe_id, safe_id)}-{safe_id}"
+    output = directory / f"{stem}.%(ext)s"
+    result = run_checked([
+        "yt-dlp",
+        "--no-playlist",
+        "--no-overwrites",
+        "--format",
+        (
+            "bestvideo[height<=1080][vcodec^=avc1]+bestaudio[acodec^=mp4a]/"
+            "best[height<=1080][ext=mp4]/"
+            "bestvideo[height<=1080]+bestaudio/best[height<=1080]"
+        ),
+        "--merge-output-format",
+        "mp4",
+        "--remux-video",
+        "mp4",
+        "--print",
+        "after_move:filepath",
+        "--output",
+        str(output),
+        url,
+    ])
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if not lines:
+        raise VideoNotesError("yt-dlp completed without reporting a video path")
+    downloaded = Path(lines[-1]).resolve()
+    if not downloaded.is_relative_to(directory):
+        raise VideoNotesError("yt-dlp reported a video outside the local video directory")
+    if not downloaded.is_file():
+        raise VideoNotesError("yt-dlp completed without producing a video file")
+    return downloaded
 
 
 def download_captions(url: str, directory: Path) -> Path | None:

@@ -2,11 +2,14 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
 
 from video_notes.core import (
     QueueItem,
     VideoNotesError,
     Workspace,
+    download_video,
     extraction_url,
     render_note,
     timestamp_url,
@@ -82,6 +85,29 @@ class CoreTests(unittest.TestCase):
             )
             self.assertEqual(vtt_to_text(source, destination), destination)
             self.assertEqual(destination.read_text(), "Hello & welcome\nNext thought\n")
+
+    def test_download_video_uses_compatible_mp4_format_and_local_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            videos = root / "videos"
+            expected = videos / "lesson-one.mp4"
+
+            def run(args, cwd=None):
+                expected.parent.mkdir(parents=True, exist_ok=True)
+                expected.write_bytes(b"video")
+                return CompletedProcess(args, 0, stdout=f"{expected}\n", stderr="")
+
+            item = QueueItem("one", "https://youtu.be/abc", "processed", "now", "Lesson")
+            with patch("video_notes.core.run_checked", side_effect=run) as checked:
+                self.assertEqual(download_video(item, videos), expected.resolve())
+
+            args = checked.call_args.args[0]
+            self.assertIn("--no-playlist", args)
+            self.assertIn("--no-overwrites", args)
+            self.assertIn("--merge-output-format", args)
+            self.assertIn("--remux-video", args)
+            self.assertIn("height<=1080", args[args.index("--format") + 1])
+            self.assertIn("vcodec^=avc1", args[args.index("--format") + 1])
 
 
 if __name__ == "__main__":
