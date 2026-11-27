@@ -1,0 +1,34 @@
+# Local source material and generated/private artifacts
+.video-notes/
+media/
+transcripts/
+captions/
+*.mp3
+*.m4a
+*.wav
+*.webm
+*.mp4
+*.mkv
+*.vtt
+*.srt
+*.json.tmp
+
+# Credentials and browser/session exports
+.env
+.env.*
+!.env.example
+*cookies*.txt
+*cookies*.json
+*.pem
+*.key
+
+# Python/editor output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+.DS_Store
