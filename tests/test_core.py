@@ -3,7 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from video_notes.core import QueueItem, VideoNotesError, Workspace, render_note, timestamp_url, validate_url
+from video_notes.core import (
+    QueueItem,
+    VideoNotesError,
+    Workspace,
+    extraction_url,
+    render_note,
+    timestamp_url,
+    validate_url,
+)
 
 
 class CoreTests(unittest.TestCase):
@@ -41,6 +49,16 @@ class CoreTests(unittest.TestCase):
     def test_timestamp_links(self):
         self.assertTrue(timestamp_url("https://youtu.be/abc", 62).endswith("?t=62s"))
         self.assertTrue(timestamp_url("https://vimeo.com/123", 62).endswith("#t=62s"))
+
+    def test_vimeo_pages_use_player_endpoint_for_extraction(self):
+        self.assertEqual(
+            extraction_url("https://vimeo.com/948455016"),
+            "https://player.vimeo.com/video/948455016",
+        )
+        self.assertEqual(
+            extraction_url("https://www.youtube.com/watch?v=abc"),
+            "https://www.youtube.com/watch?v=abc",
+        )
 
     def test_note_separates_processing_and_personal_review(self):
         item = QueueItem("abc", "https://youtu.be/x", "processed", "now", "Lesson", "Youtube", 62)

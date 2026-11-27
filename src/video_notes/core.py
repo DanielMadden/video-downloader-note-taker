@@ -57,6 +57,16 @@ def item_id(url: str) -> str:
     return hashlib.sha256(url.encode("utf-8")).hexdigest()[:12]
 
 
+def extraction_url(url: str) -> str:
+    """Use Vimeo's embeddable endpoint when its normal web page requires login."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    match = re.fullmatch(r"/(\d+)/?", parsed.path)
+    if host in {"vimeo.com", "www.vimeo.com"} and match:
+        return f"https://player.vimeo.com/video/{match.group(1)}"
+    return url
+
+
 def slugify(value: str, fallback: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return slug[:80] or fallback
@@ -131,7 +141,10 @@ class Workspace:
 
 
 def metadata(url: str) -> dict:
-    result = run_checked(["yt-dlp", "--no-playlist", "--dump-single-json", "--skip-download", url])
+    result = run_checked([
+        "yt-dlp", "--no-playlist", "--dump-single-json", "--skip-download",
+        extraction_url(url),
+    ])
     data = json.loads(result.stdout)
     return {
         "title": str(data.get("title") or "Untitled video"),
@@ -146,7 +159,7 @@ def download_audio(url: str, directory: Path) -> Path:
     output = directory / "audio.%(ext)s"
     run_checked([
         "yt-dlp", "--no-playlist", "--extract-audio", "--audio-format", "mp3",
-        "--output", str(output), url,
+        "--output", str(output), extraction_url(url),
     ])
     matches = list(directory.glob("audio.*"))
     if not matches:
@@ -161,7 +174,7 @@ def download_captions(url: str, directory: Path) -> Path | None:
         run_checked([
             "yt-dlp", "--no-playlist", "--skip-download", "--write-subs",
             "--write-auto-subs", "--sub-langs", "en.*", "--sub-format", "vtt",
-            "--output", str(directory / "captions.%(ext)s"), url,
+            "--output", str(directory / "captions.%(ext)s"), extraction_url(url),
         ])
     except VideoNotesError:
         # Subtitle availability is inconsistent; audio transcription remains a
