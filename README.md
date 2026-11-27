@@ -61,6 +61,11 @@ video-notes --workspace ./my-video-notes process \
 Generated Markdown goes in `notes/`. Working media, transcripts, metadata, and
 queue state stay under `.video-notes/`, which should remain local.
 
+Batch processing continues after an individual source fails, prints a final
+success/failure count, and exits nonzero if any item failed. Provider WebVTT
+captions are also converted into a clean local `transcript.txt` for downstream
+analysis without copying the complete transcript into public notes.
+
 ## Public-repository safety
 
 - Never commit `.video-notes/`, downloaded media, captions, browser cookies, or

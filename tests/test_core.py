@@ -11,6 +11,7 @@ from video_notes.core import (
     render_note,
     timestamp_url,
     validate_url,
+    vtt_to_text,
 )
 
 
@@ -67,6 +68,20 @@ class CoreTests(unittest.TestCase):
         self.assertIn("Personal review: `not-started`", note)
         self.assertIn("https://youtu.be/x?t=0s", note)
         self.assertIn("available locally", note)
+
+    def test_vtt_to_text_removes_cue_metadata_and_duplicate_lines(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "captions.vtt"
+            destination = root / "transcript.txt"
+            source.write_text(
+                "WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\n"
+                "<c>Hello &amp; welcome</c>\n\n2\n00:00:02.000 --> 00:00:03.000\n"
+                "<c>Hello &amp; welcome</c>\nNext thought\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(vtt_to_text(source, destination), destination)
+            self.assertEqual(destination.read_text(), "Hello & welcome\nNext thought\n")
 
 
 if __name__ == "__main__":

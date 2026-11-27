@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -185,6 +186,32 @@ def download_captions(url: str, directory: Path) -> Path | None:
     return matches[0] if matches else None
 
 
+def vtt_to_text(source: Path, destination: Path) -> Path:
+    """Create a local plain-text transcript from a WebVTT caption file."""
+    lines: list[str] = []
+    previous: str | None = None
+    skipping_block = False
+    for raw in source.read_text(encoding="utf-8-sig").splitlines():
+        line = raw.strip()
+        if not line:
+            skipping_block = False
+            continue
+        if line == "WEBVTT" or line.isdigit() or "-->" in line:
+            continue
+        if line.startswith(("NOTE", "STYLE", "REGION")):
+            skipping_block = True
+            continue
+        if skipping_block:
+            continue
+        line = html.unescape(re.sub(r"<[^>]+>", "", line)).strip()
+        if line and line != previous:
+            lines.append(line)
+            previous = line
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    return destination
+
+
 def transcribe(audio: Path, model: Path, output: Path) -> Path:
     if not model.is_file():
         raise VideoNotesError(f"Whisper model not found: {model}")
@@ -265,6 +292,8 @@ def process_item(workspace: Workspace, item: QueueItem, model: Path | None) -> P
         item.duration = info["duration"]
         job = workspace.work / item.id
         transcript_path = download_captions(item.url, job)
+        if transcript_path is not None:
+            transcript_path = vtt_to_text(transcript_path, job / "transcript.txt")
         if transcript_path is None and model:
             audio = download_audio(item.url, job)
             transcript_path = transcribe(audio, model, job / "transcript")

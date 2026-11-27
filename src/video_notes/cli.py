@@ -41,9 +41,20 @@ def main(argv: list[str] | None = None) -> int:
                 candidates = [x for x in workspace.load() if x.id == args.id]
             if not candidates:
                 print("No matching queue items")
+            succeeded = 0
+            failed = 0
             for item in candidates:
-                note = process_item(workspace, item, args.model)
-                print(f"Created {note}")
+                try:
+                    note = process_item(workspace, item, args.model)
+                    print(f"Created {note}")
+                    succeeded += 1
+                except Exception as exc:
+                    print(f"error [{item.id}]: {exc}", file=sys.stderr)
+                    failed += 1
+            if candidates:
+                print(f"Processed {succeeded}; failed {failed}")
+            if failed:
+                return 2
         return 0
     except VideoNotesError as exc:
         print(f"error: {exc}", file=sys.stderr)
